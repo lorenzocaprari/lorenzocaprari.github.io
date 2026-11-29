@@ -64,27 +64,27 @@ ol li,ul li{margin:.35em 0}
 
 <p>Every project has a line in a lockfile that says "this exact thing, from that exact place". We treat the first half as engineering and the second half as a given. The place is somebody else's server, and it can change its mind. Mine did on 18 November 2026, when <code>github.com/microsoft/onnxruntime</code> started returning 404.</p>
 
-<p>Nothing in my code changed that day. The build quietly stopped being reproducible. This is the story of getting the exact bytes back, but the point is the principles, because the same thing can happen to any of your dependencies.</p>
+<p>Nothing in my code changed that day. The build quietly stopped being reproducible. This is how I found out, where I looked for the missing bytes, and how I proved the ones I found were the right ones.</p>
 
-<h2>A cache hides the dependency until it matters</h2>
+<h2>Green for days</h2>
 
-<p>My CI images bake every Conan package in. For days everything stayed green, because nothing needed the source archive. The failure only appeared when something forced a rebuild: a dependency bump, a profile change, a new base image. A rebuild compiles ONNX Runtime from source, and the source URL was gone. A Dependabot pull request sat parked for exactly that reason.</p>
+<p>My CI images bake every Conan package in, so for days nothing noticed. Nothing needed the source archive. The failure only appeared when something forced a rebuild, in my case a Dependabot pull request that bumped a dependency. A rebuild compiles ONNX Runtime from source, and the source URL was gone. The pull request sat parked.</p>
 
-<p>A cache is a fast path, not a guarantee. If you have never built from an empty cache, you don't know whether you can.</p>
+<p>The cache had been hiding the dependency all along. A cache is a fast path, not a guarantee: if you've never built from an empty one, you don't know whether you can.</p>
 
-<h2>Pin the content, not the location</h2>
+<h2>What exactly was missing</h2>
 
-<p>A URL says where to look. A checksum says what you are looking for. The recipe pins the archive's sha256, <code>480ff5d2…69a2c</code>, so any host that returns bytes with that hash is a correct source, and any host that returns something else is rejected. That one property is what lets you add a backup without adding trust.</p>
+<p>The recipe doesn't only say where the archive lives. It also pins its sha256, <code>480ff5d2…69a2c</code>. That turned out to be the most useful line in the whole build. The URL was dead, but the hash still described exactly the bytes I needed, so any host that returned bytes with that hash would be a correct source, and any host that returned something else would be rejected. I didn't need the original server. I needed the original bytes, from anywhere.</p>
 
-<p>A fallback with a pinned hash is a mirror. A fallback without one is a supply-chain hole.</p>
+<h2>Where else could the bytes be?</h2>
 
-<h2>Getting the exact bytes back</h2>
+<p>The obvious place was ConanCenter itself, which keeps its own backup of recipe sources. It isn't public: when I asked it for this archive, it answered "authorization required". I could have gone looking for a copy on some unknown mirror, but even with a matching hash I'd have had no way to explain where it came from.</p>
 
-<p>The hash tells you what you need, not where to find it. I didn't have the original archive, so I couldn't just copy it.</p>
+<p>The answer was <a href="https://www.softwareheritage.org/">Software Heritage</a>, a public archive of the world's source code, which had saved the repository before it went offline. It doesn't store GitHub's tarballs, though. It stores the source history. So I had to rebuild the archive from that.</p>
 
-<p>ConanCenter keeps its own backup of recipe sources, but it isn't public: when I asked it for this archive, it answered "authorization required". So it isn't a fallback the rest of us can use.</p>
+<h2>Proving it was the same archive</h2>
 
-<p><a href="https://www.softwareheritage.org/">Software Heritage</a>, a public archive of the world's source code, had saved the repository before it went offline. So I rebuilt the tarball from there, with a script that checks itself at three levels:</p>
+<p>The rebuild script checks itself at three levels, and each one proves something different:</p>
 
 <table>
 <thead><tr><th>Step</th><th>What it rebuilds</th><th>Must equal</th></tr></thead>
@@ -95,52 +95,35 @@ ol li,ul li{margin:.35em 0}
 </tbody>
 </table>
 
-<p>Each level proves something different. The tree proves the files are right. The commit proves they're the files of that exact release. Only the third proves the archive itself, and it's the one that matters most: a tarball also depends on file order, timestamps and the compressor's exact output, so "same files" is not "same archive". Matching the pinned sha256 shows it is the same archive, byte for byte, and anyone can rerun the script and get the same answer.</p>
+<p>The tree proves the files are right. The commit proves they're the files of that exact release. Only the third proves the archive itself, and it's the one that matters: a tarball also depends on file order, timestamps and the compressor's exact output, so "same files" is not "same archive". Once the sha256 matched the pin, it was the same archive, byte for byte. Anyone can rerun the script and get the same answer.</p>
 
-<h2>Make the backup boring and public</h2>
+<h2>One line of config</h2>
 
-<p>The archive lives as a release asset in a small public repository, <a href="https://github.com/lorenzocaprari/nesso-vendor">nesso-vendor</a>, named by its hash, with the upstream licence text, a <code>SHA256SUMS</code> file and the rebuild script beside it. Nothing to log in to, nothing clever to maintain. If someone else needs the same archive, they can use it, or rebuild it themselves and compare.</p>
+<p>The archive now lives as a release asset in a small public repository, <a href="https://github.com/lorenzocaprari/nesso-vendor">nesso-vendor</a>, named by its hash, with the upstream licence text, a <code>SHA256SUMS</code> file and the rebuild script beside it. Nothing to log in to, nothing clever to maintain.</p>
 
-<h2>Wire it in with the tool's own fallback</h2>
-
-<p>Conan 2 has a <a href="https://docs.conan.io/2/devops/backup_sources/sources_backup.html">backup-sources</a> feature: when a recipe's URL fails, it tries <code>&lt;base&gt;&lt;sha256&gt;</code> on each configured host and checks the pinned hash. The whole change to the build was one line, appended to the images' <code>global.conf</code>:</p>
+<p>Wiring it in needed no change to the recipe. Conan 2's <a href="https://docs.conan.io/2/devops/backup_sources/sources_backup.html">backup-sources</a> feature already does the right thing: when a recipe's URL fails, it tries <code>&lt;base&gt;&lt;sha256&gt;</code> on each configured host and checks the pinned hash. The whole fix was one line in the build images' <code>global.conf</code>:</p>
 
 <pre><code>core.sources:download_urls=["origin",
     "https://github.com/lorenzocaprari/nesso-vendor/releases/download/conan-sources/"]</code></pre>
 
-<p><code>origin</code> stays first, so if the upstream comes back it is used again and the backup sits idle. The recipe, the lockfile and the checksum did not change, and contributors keep running the same <code>conan install</code>.</p>
+<p><code>origin</code> stays first, so if the upstream comes back it's used again and my copy sits idle; I don't want a backup I host to quietly replace upstream. The recipe, the lockfile and the checksum didn't change, and contributors run the same <code>conan install</code>.</p>
 
-<h2>In a company, this is what the artifact mirror is for</h2>
+<h2>What a company would have done</h2>
 
-<p>My fix is the hobbyist version of something serious engineering organisations already run: an internal repository manager, such as JFrog Artifactory, Sonatype Nexus or Cloudsmith, between the build and the public registries. Builds never talk to PyPI, npm, Maven Central, ConanCenter or GitHub directly. They talk to the mirror, which fetches once, keeps the copy and serves it from then on. That one indirection pays for itself:</p>
+<p>My fix is the hobbyist version of something serious engineering organisations already run: an internal repository manager, such as JFrog Artifactory, Sonatype Nexus or Cloudsmith, between the build and the public registries. Builds never talk to PyPI, npm, Maven Central, ConanCenter or GitHub directly. They talk to the mirror, which fetches once and keeps the copy. My 404 would have been a non-event, last year's release could still be rebuilt, hundreds of CI jobs would share one download, and there'd be one place to scan, block or audit what goes into every release.</p>
+
+<p>For Conan, the same backup-sources feature does this inside a company. Point <code>core.sources:upload_url</code> at a generic repository and <code>conan upload</code> stores each package's sources there by sha256; <code>conan cache backup-upload</code> covers the rest. The server needs only <code>PUT</code> and <code>GET</code>, and Artifactory CE is enough. Here the order flips: the company mirror goes first, because the point is that builds stop depending on the outside world. Two details from the Conan docs matter before you rely on it. A backup that is down fails the build, because Conan doesn't skip an unreachable backup. And from Conan 2.34, requests to a backup carry the original URLs in an <code>X-Conan-Origin-Urls</code> header, so keep secrets out of source URLs.</p>
+
+<h2>What I'd tell my past self</h2>
 
 <ul>
-<li><strong>Availability:</strong> a deleted repository or a registry outage stops being your outage. My 404 would have been a non-event.</li>
-<li><strong>Reproducibility:</strong> last year's release can be built again, because you keep the inputs.</li>
-<li><strong>Cost:</strong> hundreds of CI jobs pulling the same large archives become one download.</li>
-<li><strong>Security and audit:</strong> one place to scan, block or remove a bad version for everyone, and to answer "what exactly went into release 4.2?"</li>
+<li>Build from an empty cache on a schedule, not only when a pull request forces it.</li>
+<li>Pin every download by hash. The URL tells you where to look; the hash tells you what's correct.</li>
+<li>Check the hash at the level it describes. Same files, same commit and same archive are three different claims.</li>
+<li>Know where the bytes would come from before you need them.</li>
 </ul>
 
-<p>For Conan, a remote can proxy ConanCenter's packages, and backup sources keep the original source archives that recipes download from arbitrary URLs. With <code>core.sources:upload_url</code> pointing at a generic repository, <code>conan upload</code> stores each package's sources there by sha256, and <code>conan cache backup-upload</code> covers sources no package upload would. The server needs only <code>PUT</code> and <code>GET</code>; Artifactory CE is enough. Two details from the Conan docs are worth knowing first. A backup that is down fails the build, because Conan doesn't skip an unreachable backup, so treat the mirror as production infrastructure. And from Conan 2.34, requests to a backup carry the original URLs in an <code>X-Conan-Origin-Urls</code> header, so keep secrets out of source URLs.</p>
-
-<p>Note the order flips here. My public backup comes after <code>origin</code>, because I don't want a copy I host to override upstream. A company's own mirror goes first, because the whole point is that builds stop depending on the outside world.</p>
-
-<p>The catch is timing. A mirror only helps if it copied the artifact before the upstream vanished. A project with no company behind it, like mine, had no copy to fall back on and had to reconstruct one. Set the mirror up now, while everything is still reachable: after the 404, it's too late to ask for the copy.</p>
-
-<h2>The checklist</h2>
-
-<ol>
-<li><strong>Build from an empty cache on a schedule.</strong> It's the only test that finds a vanished dependency before a deadline does.</li>
-<li><strong>Pin by hash.</strong> Locations rot; content doesn't.</li>
-<li><strong>Keep a verified second source</strong> for anything you can't rebuild, through the tool's own fallback rather than a patched recipe.</li>
-<li><strong>Verify at the level the hash lives at.</strong> Tree, commit and tarball are three different claims.</li>
-<li><strong>Mirror before you need it.</strong> Reconstruction is what you do when you were too late.</li>
-<li><strong>Put the right source first:</strong> upstream before a public backup you host, your own mirror before everything inside a company.</li>
-</ol>
-
-<h2>Start with one dependency</h2>
-
-<p>You don't need a vendor repository for everything. Pick the one dependency you could not rebuild if its URL died tomorrow, find where its checksum is pinned, and ask where the bytes would come from. If the answer is "I don't know", that is your first guardrail.</p>
+<p>That last one is the real lesson. A mirror only helps if it copied the artifact before the upstream vanished. I was lucky that Software Heritage had. Set up your copy while everything is still reachable, because after the 404 it's too late to ask for one.</p>
 </article>
 <p class="back"><a href="../">All writing</a></p>
 <footer>© 2026 Lorenzo Caprari</footer>
