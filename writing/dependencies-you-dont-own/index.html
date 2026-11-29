@@ -52,23 +52,19 @@ th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);verti
 th{color:var(--muted);font-weight:600}
 td code{white-space:nowrap}
 ol li,ul li{margin:.35em 0}
-.todo{background:#FFF6D6;border-left:4px solid #C99A00;padding:10px 14px;margin:1.2em 0;font-size:.92rem;color:#5A4500}
-.draft{background:#FFF6D6;padding:8px 12px;font-size:.9rem;color:#5A4500;margin:0 0 24px}
 </style>
 </head>
 <body>
 <main>
 <p class="home"><a href="../../">Lorenzo Caprari</a></p>
 <article>
-<p class="draft">Draft preview, not published. Yellow boxes need one fact from you each.</p>
+
 <h1>Your build depends on things you don't own</h1>
-<p class="meta">Lorenzo Caprari · draft, November 2026</p>
+<p class="meta">Lorenzo Caprari · 29 November 2026</p>
 
 <p>Every project has a line in a lockfile that says "this exact thing, from that exact place". We treat the first half as engineering and the second half as a given. The place is somebody else's server, and it can change its mind. Mine did on 18 November 2026, when <code>github.com/microsoft/onnxruntime</code> started returning 404.</p>
 
 <p>Nothing in my code changed that day. The build quietly stopped being reproducible. This is the story of getting the exact bytes back, but the point is the principles, because the same thing can happen to any of your dependencies.</p>
-
-<p class="todo"><strong>Only you can fill this in:</strong> one or two sentences of stakes: when you noticed, what it blocked (the Dependabot pull request, a release?), and roughly how long the fix took.</p>
 
 <h2>A cache hides the dependency until it matters</h2>
 
@@ -86,7 +82,7 @@ ol li,ul li{margin:.35em 0}
 
 <p>The hash tells you what you need, not where to find it. I didn't have the original archive, so I couldn't just copy it.</p>
 
-<p class="todo"><strong>Only you can fill this in:</strong> whether ConanCenter's own backup server had this archive. If it didn't: "ConanCenter keeps its own backup of recipe sources, but it didn't have this one." If it did: say so honestly, for example "I later found ConanCenter's backup had it; check your registry's backup first," and keep the rebuild as the independent proof.</p>
+<p>ConanCenter keeps its own backup of recipe sources, but it isn't public: when I asked it for this archive, it answered "authorization required". So it isn't a fallback the rest of us can use.</p>
 
 <p><a href="https://www.softwareheritage.org/">Software Heritage</a>, a public archive of the world's source code, had saved the repository before it went offline. So I rebuilt the tarball from there, with a script that checks itself at three levels:</p>
 
