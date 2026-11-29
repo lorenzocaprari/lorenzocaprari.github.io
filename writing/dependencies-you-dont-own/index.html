@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your build depends on things you don't own — Lorenzo Caprari</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="description" content="On 18 November 2026, github.com/microsoft/onnxruntime started returning 404 and my build stopped being reproducible. How I got the exact bytes back, and what a team should set up before it happens to them.">
+<meta property="og:title" content="Your build depends on things you don't own">
+<meta property="og:description" content="On 18 November 2026, github.com/microsoft/onnxruntime started returning 404 and my build stopped being reproducible. How I got the exact bytes back, and what a team should set up before it happens to them.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://lorenzocaprari.github.io/writing/dependencies-you-dont-own/">
+<link rel="canonical" href="https://lorenzocaprari.github.io/writing/dependencies-you-dont-own/">
+<meta property="og:site_name" content="Lorenzo Caprari">
+<meta property="og:image" content="https://lorenzocaprari.github.io/writing/dependencies-you-dont-own/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="author" content="Lorenzo Caprari">
+<style>
+@font-face{font-family:"IBM Plex Sans";src:url("../../fonts/ibm-plex-sans.woff2") format("woff2");font-weight:100 700;font-style:normal;font-display:swap}
+@font-face{font-family:"IBM Plex Serif";src:url("../../fonts/ibm-plex-serif-medium.woff2") format("woff2");font-weight:500;font-style:normal;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url("../../fonts/ibm-plex-mono.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
+:root{--bg:#F4F2EE;--card:#FFFFFF;--fg:#101D30;--muted:#5C6A78;--accent:#0D6E65;--line:#DDD8D0;--code:#EDE9E3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.65 "IBM Plex Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:calc(68ch + 56px);margin:0 auto;padding:48px 28px 56px}
+.home{margin:0 0 40px;font-size:.95rem}
+.home a{color:var(--muted);text-decoration:none}
+.home a:hover{color:var(--accent);text-decoration:underline}
+h1{margin:0;font-family:"IBM Plex Serif","IBM Plex Sans",Georgia,serif;font-weight:500;font-size:2.15rem;line-height:1.2;letter-spacing:-0.02em;color:var(--fg)}
+.meta{margin:12px 0 0;color:var(--muted);font-size:.95rem}
+article h2{margin:2.35em 0 .7em;font-family:"IBM Plex Serif","IBM Plex Sans",Georgia,serif;font-weight:500;font-size:1.35rem;line-height:1.3;letter-spacing:-0.01em;color:var(--fg)}
+article p{margin:.9em 0}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+code{background:var(--code);padding:2px 6px;border-radius:3px;font-size:.88em;font-family:"IBM Plex Mono",ui-monospace,"JetBrains Mono",monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:6px;padding:16px 18px;overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch;margin:1.25em 0;tab-size:4}
+pre code{background:none;padding:0;border-radius:0;font-size:.82rem;line-height:1.5;font-family:"IBM Plex Mono",ui-monospace,"JetBrains Mono",monospace}
+.back{margin:48px 0 0}
+footer{margin-top:56px;color:var(--muted);font-size:.85rem}
+@media (max-width:600px){
+  main{padding:32px 20px 48px}
+  h1{font-size:1.7rem}
+  article h2{font-size:1.22rem}
+  pre{padding:14px 14px}
+  pre code{font-size:.78rem}
+}
+table{border-collapse:collapse;width:100%;margin:1.25em 0;font-size:.92rem}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600}
+td code{white-space:nowrap}
+ol li,ul li{margin:.35em 0}
+</style>
+</head>
+<body>
+<main>
+<p class="home"><a href="../../">Lorenzo Caprari</a></p>
+<article>
+
+<h1>Your build depends on things you don't own</h1>
+<p class="meta">Lorenzo Caprari · 29 November 2026</p>
+
+<p>Every project has a line in a lockfile that says "this exact thing, from that exact place". We treat the first half as engineering and the second half as a given. The place is somebody else's server, and it can change its mind. Mine did on 18 November 2026, when <code>github.com/microsoft/onnxruntime</code> started returning 404.</p>
+
+<p>Nothing in my code changed that day. The build quietly stopped being reproducible. This is how I found out, where I looked for the missing bytes, and how I proved the ones I found were the right ones.</p>
+
+<h2>Green for days</h2>
+
+<p>nesso uses <a href="https://conan.io/">Conan</a>, the C/C++ package manager, and my CI images come with every Conan package already built, so for days nothing noticed. Nothing needed the source archive. The failure only appeared when something forced a rebuild, in my case a Dependabot pull request that bumped a dependency. A rebuild compiles ONNX Runtime from source, and the source URL was gone. The pull request sat parked.</p>
+
+<p>The cache had been hiding the dependency all along. A cache is a fast path, not a guarantee: if you've never built from an empty one, you don't know whether you can.</p>
+
+<h2>What exactly was missing</h2>
+
+<p>The recipe, Conan's build script for ONNX Runtime, doesn't only say where the archive lives. It also pins its sha256, <code>480ff5d2…69a2c</code>. That turned out to be the most useful line in the whole build. The URL was dead, but the hash still described exactly the bytes I needed, so any host that returned bytes with that hash would be a correct source, and any host that returned something else would be rejected. I didn't need the original server. I needed the original bytes, from anywhere.</p>
+
+<p>This isn't special to Conan. npm's lockfile, <code>Cargo.lock</code> and vcpkg's portfiles all record a hash for each download, and pip can be told to require one. If your build pins hashes, the same reasoning applies to you.</p>
+
+<h2>Where else could the bytes be?</h2>
+
+<p>The obvious place was ConanCenter, Conan's public package index, which keeps its own backup of the source archives its recipes download. It isn't public: when I asked it for this archive, it answered "authorization required". I could have gone looking for a copy on some unknown mirror, but even with a matching hash I'd have had no way to explain where it came from.</p>
+
+<p>The answer was <a href="https://www.softwareheritage.org/">Software Heritage</a>, a public archive of the world's source code, which had saved the repository before it went offline. It doesn't store GitHub's tarballs, though. It stores the source history. So I had to rebuild the archive from that.</p>
+
+<h2>Proving it was the same archive</h2>
+
+<p>The rebuild script checks itself at three levels, and each one proves something different:</p>
+
+<table>
+<thead><tr><th>Step</th><th>What it rebuilds</th><th>Must equal</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>The files of tag <code>v1.18.1</code>, fetched from the Software Heritage vault, with their git tree hash recomputed</td><td>tree <code>4d3be68b…</code></td></tr>
+<tr><td>2</td><td>The commit: those files plus author, date, message and signature, rebuilt from the archived metadata</td><td>commit <code>38712740…</code></td></tr>
+<tr><td>3</td><td>The tarball: <code>git archive</code> piped through <code>gzip -cn</code>, the way GitHub generated this archive</td><td>sha256 <code>480ff5d2…</code></td></tr>
+</tbody>
+</table>
+
+<p>The tree proves the files are right. The commit proves they're the files of that exact release. Only the third proves the archive itself, and it's the one that matters: a tarball also depends on file order, timestamps and the compressor's exact output, so "same files" is not "same archive". Once the sha256 matched the pin, it was the same archive, byte for byte. Anyone can rerun the script and get the same answer.</p>
+
+<h2>One line of config</h2>
+
+<p>The archive now lives as a release asset in a small public repository, <a href="https://github.com/lorenzocaprari/nesso-vendor">nesso-vendor</a>, named by its hash, with the upstream licence text, a <code>SHA256SUMS</code> file and the rebuild script beside it. Nothing to log in to, nothing clever to maintain.</p>
+
+<p>Wiring it in needed no change to the recipe. Conan has a built-in fallback for exactly this: when a download fails, it asks each backup host for the file by its sha256 and checks the hash. The whole fix was one line in the build images' <code>global.conf</code>:</p>
+
+<pre><code>core.sources:download_urls=["origin",
+    "https://github.com/lorenzocaprari/nesso-vendor/releases/download/conan-sources/"]</code></pre>
+
+<p><code>origin</code> stays first, so if the upstream comes back it's used again and my copy sits idle; I don't want a backup I host to quietly replace upstream. The recipe, the lockfile and the checksum didn't change, and contributors run the same <code>conan install</code>.</p>
+
+<h2>What a company would have done</h2>
+
+<p>My fix is the hobbyist version of something serious engineering organisations already run: an internal repository manager, such as JFrog Artifactory, Sonatype Nexus or Cloudsmith, between the build and the public registries. Builds never talk to PyPI, npm, Maven Central, ConanCenter or GitHub directly. They talk to the mirror, which fetches once and keeps the copy. My 404 would have been a non-event, last year's release could still be rebuilt, hundreds of CI jobs would share one download, and there'd be one place to scan, block or audit what goes into every release.</p>
+
+<p>Most ecosystems support this, either as a proxy repository in front of the public registry or as a mirror setting in the package manager. Here the order flips: the company mirror goes first, because the point is that builds stop depending on the outside world.</p>
+
+<h2>What I'd tell my past self</h2>
+
+<ul>
+<li>Build from an empty cache on a schedule, not only when a pull request forces it.</li>
+<li>Pin every download by hash. The URL tells you where to look; the hash tells you what's correct.</li>
+<li>Check the hash at the level it describes. Same files, same commit and same archive are three different claims.</li>
+<li>Know where the bytes would come from before you need them.</li>
+</ul>
+
+<p>That last one is the real lesson. A mirror only helps if it copied the artifact before the upstream vanished. I was lucky that Software Heritage had. Set up your copy while everything is still reachable, because after the 404 it's too late to ask for one.</p>
+
+<h2>If you use Conan</h2>
+
+<p>The fallback is Conan 2's <a href="https://docs.conan.io/2/devops/backup_sources/sources_backup.html">backup-sources</a> feature, configured with <code>core.sources:download_urls</code>. To run your own backup, point <code>core.sources:upload_url</code> at a generic repository: <code>conan upload</code> then stores each package's sources there by sha256, and <code>conan cache backup-upload</code> covers sources no package upload would. The server needs only <code>PUT</code> and <code>GET</code>, and Artifactory CE is enough. Two details before you rely on it: a backup that is down fails the build, because Conan doesn't skip an unreachable backup; and from Conan 2.34, requests to a backup carry the original URLs in an <code>X-Conan-Origin-Urls</code> header, so keep secrets out of source URLs.</p>
+</article>
+<p class="back"><a href="../">All writing</a></p>
+<footer>© 2026 Lorenzo Caprari</footer>
+</main>
+</body>
+</html>
