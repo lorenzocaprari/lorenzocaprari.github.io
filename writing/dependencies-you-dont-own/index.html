@@ -68,7 +68,7 @@ ol li,ul li{margin:.35em 0}
 
 <h2>Green for days</h2>
 
-<p>nesso uses <a href="https://conan.io/">Conan</a>, the C/C++ package manager, and my CI images come with every Conan package already built, so for days nothing noticed. Nothing needed the source archive. The failure only appeared when something forced a rebuild, in my case a Dependabot pull request that bumped a dependency. A rebuild compiles ONNX Runtime from source, and the source URL was gone. The pull request sat parked.</p>
+<p>nesso uses <a href="https://conan.io/">Conan</a>, the C/C++ package manager, and my CI images come with every Conan package already built, so for days nothing noticed. Nothing needed the source archive. The failure only appeared when something forced a rebuild, in my case a routine dependency-update pull request. A rebuild compiles ONNX Runtime from source, and the source URL was gone. The pull request sat parked.</p>
 
 <p>The cache had been hiding the dependency all along. A cache is a fast path, not a guarantee: if you've never built from an empty one, you don't know whether you can.</p>
 
@@ -80,7 +80,7 @@ ol li,ul li{margin:.35em 0}
 
 <h2>Where else could the bytes be?</h2>
 
-<p>The obvious place was ConanCenter, Conan's public package index, which keeps its own backup of the source archives its recipes download. It isn't public: when I asked it for this archive, it answered "authorization required". I could have gone looking for a copy on some unknown mirror, but even with a matching hash I'd have had no way to explain where it came from.</p>
+<p>The obvious place was ConanCenter, Conan's public package index, which keeps its own backup of the source archives its recipes download. It isn't public: when I asked it for this archive, it answered "authorization required". A copy on some unknown mirror would have matched the hash too, but it could disappear just as easily, and nobody could check how it was made.</p>
 
 <p>The answer was <a href="https://www.softwareheritage.org/">Software Heritage</a>, a public archive of the world's source code, which had saved the repository before it went offline. It doesn't store GitHub's tarballs, though. It stores the source history. So I had to rebuild the archive from that.</p>
 
@@ -108,7 +108,7 @@ ol li,ul li{margin:.35em 0}
 <pre><code>core.sources:download_urls=["origin",
     "https://github.com/lorenzocaprari/nesso-vendor/releases/download/conan-sources/"]</code></pre>
 
-<p><code>origin</code> stays first, so if the upstream comes back it's used again and my copy sits idle; I don't want a backup I host to quietly replace upstream. The recipe, the lockfile and the checksum didn't change, and contributors run the same <code>conan install</code>.</p>
+<p><code>origin</code> stays first because upstream is the canonical source, and my repository shouldn't become the everyday distributor of someone else's code. That's already paying off: the repository is reachable again, so the build uses it and my copy sits idle until the next time. The recipe, the lockfile and the checksum didn't change.</p>
 
 <h2>What a company would have done</h2>
 
@@ -129,7 +129,7 @@ ol li,ul li{margin:.35em 0}
 
 <h2>If you use Conan</h2>
 
-<p>The fallback is Conan 2's <a href="https://docs.conan.io/2/devops/backup_sources/sources_backup.html">backup-sources</a> feature, configured with <code>core.sources:download_urls</code>. To run your own backup, point <code>core.sources:upload_url</code> at a generic repository: <code>conan upload</code> then stores each package's sources there by sha256, and <code>conan cache backup-upload</code> covers sources no package upload would. The server needs only <code>PUT</code> and <code>GET</code>, and Artifactory CE is enough. Two details before you rely on it: a backup that is down fails the build, because Conan doesn't skip an unreachable backup; and from Conan 2.34, requests to a backup carry the original URLs in an <code>X-Conan-Origin-Urls</code> header, so keep secrets out of source URLs.</p>
+<p>The fallback is Conan 2's <a href="https://docs.conan.io/2/devops/backup_sources/sources_backup.html">backup-sources</a> feature, configured with <code>core.sources:download_urls</code>. To run your own backup, point <code>core.sources:upload_url</code> at a generic repository: <code>conan upload</code> then stores each package's sources there by sha256, and <code>conan cache backup-upload</code> covers sources no package upload would. The server only needs to accept <code>PUT</code> and <code>GET</code>, so any generic file repository works, including the free Artifactory Community Edition. Two details before you rely on it: a backup that is down fails the build, because Conan doesn't skip an unreachable backup; and from Conan 2.34, requests to a backup carry the original URLs in an <code>X-Conan-Origin-Urls</code> header, so keep secrets out of source URLs.</p>
 </article>
 <p class="back"><a href="../">All writing</a></p>
 <footer>© 2026 Lorenzo Caprari</footer>
