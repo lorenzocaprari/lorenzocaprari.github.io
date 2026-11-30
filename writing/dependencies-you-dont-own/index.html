@@ -108,7 +108,7 @@ ol li,ul li{margin:.35em 0}
 <pre><code>core.sources:download_urls=["origin",
     "https://github.com/lorenzocaprari/nesso-vendor/releases/download/conan-sources/"]</code></pre>
 
-<p><code>origin</code> stays first because upstream is the canonical source, and my repository shouldn't become the everyday distributor of someone else's code. That's already paying off: the repository is reachable again, so the build uses it and my copy sits idle until the next time. The recipe, the lockfile and the checksum didn't change.</p>
+<p><code>origin</code> stays first because upstream is the canonical source, and my repository shouldn't become the everyday distributor of someone else's code. If the repository comes back, the build uses it again and my copy sits idle. The recipe, the lockfile and the checksum didn't change.</p>
 
 <h2>What a company would have done</h2>
 
