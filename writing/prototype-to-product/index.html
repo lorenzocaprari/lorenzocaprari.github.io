@@ -7,9 +7,9 @@
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="description" content="The steps that turn a system-software prototype into something that survives the market, in the order that makes each one safe.">
+<meta name="description" content="Turning a system-software prototype into a product means paying back two debts: technical debt in the code, and comprehension debt in people's heads. The stages, in the order that makes each one safe.">
 <meta property="og:title" content="A prototype proves it can work. A product proves it keeps working.">
-<meta property="og:description" content="The steps that turn a system-software prototype into something that survives the market, in the order that makes each one safe.">
+<meta property="og:description" content="Turning a system-software prototype into a product means paying back two debts: technical debt in the code, and comprehension debt in people's heads. The stages, in the order that makes each one safe.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://lorenzocaprari.github.io/writing/prototype-to-product/">
 <link rel="canonical" href="https://lorenzocaprari.github.io/writing/prototype-to-product/">
@@ -57,127 +57,100 @@ footer{margin-top:56px;color:var(--muted);font-size:.85rem}
 <article>
 <p class="draft">Draft preview, not published. Yellow boxes mark where a real story of yours should go.</p>
 <h1>A prototype proves it can work. A product proves it keeps working.</h1>
-<p class="meta">Lorenzo Caprari · draft, November 2026</p>
+<p class="meta">Lorenzo Caprari · draft, December 2026</p>
 
 <p>The demo works. The vehicle drives the loop, the robot finds the shelf, the tool finds the log line. Everyone in the room saw it, and someone is already asking when it ships.</p>
 
-<p>A prototype answers one question: can this work? A product has to answer different ones. Does it keep working on hardware you don't own, with inputs you never imagined, in the hands of people you'll never meet, after the next hundred changes? Can you prove it's safe, keep it secure, and explain any release years later? Most of the code is the same. What it's held to is not.</p>
+<p>A prototype answers one question: can this work? A product has to answer harder ones. Does it keep working on hardware you don't own, with inputs you never imagined, after the next hundred changes? Can you prove it's safe, keep it secure, and explain any release years later? Most of the code is the same. What it's held to is not.</p>
 
-<p>The gap is rarely closed by a rewrite. It's closed by a sequence of steps, and the order matters more than any single step, because each one makes the next one safe. Do them out of order and paying off technical debt quietly produces new debt.</p>
+<p>Getting there means paying back two debts. Technical debt lives in the code: the shortcuts, the copies, the missing tests. It's familiar, and it announces itself as friction. The second lives in people's heads. <a href="https://addyosmani.com/blog/comprehension-debt/">Comprehension debt</a> is the gap between how much code a system contains and how much of it anyone actually understands. It makes no noise. The code can be clean and the tests green while nobody can say why it's built the way it is.</p>
 
-<h2>1. Write down what the prototype proved</h2>
+<p>Prototypes have always carried some of the second kind, because they're written fast by a few people. AI coding agents change the scale. A prototype that once took a team months can now take one person weeks, and much of it may have been read once, if at all. That's a fine trade for a demo. For a product, especially one that has to pass a safety or security assessment, someone must be able to explain every part of it.</p>
 
-<p>Before touching the code, write one page. What did the prototype actually demonstrate, and under which conditions? Which inputs, which hardware, which load, for how long? Then the harder half: what did it not prove? Every prototype rests on assumptions that were reasonable for a demo, like a clean sensor, a quiet network or a single user, and that won't hold in the field.</p>
+<p>Neither debt is paid by a rewrite. It's paid in stages, and the order matters, because each stage makes the next one safe.</p>
 
-<p>The same page should say which parts are meant to survive and which are scaffolding. Teams lose months polishing code that was always going to be thrown away, and months more trusting code that was never meant to last.</p>
+<h2>1. Audit both debts</h2>
+
+<p>Before touching the code, write one page. What did the prototype actually prove, and under which conditions: which inputs, which hardware, which load, for how long? Then the harder half: what didn't it prove? Every prototype rests on assumptions that were fine for a demo, like a clean sensor, a quiet network or a single user, and that won't hold in the field. Say which parts are meant to survive and which are scaffolding, so nobody polishes code that was always going to be thrown away.</p>
+
+<p>Then audit understanding. Go through the modules and ask one question of each: could someone on the team explain why it works this way, without asking the person, or the agent, that wrote it? Mark the answers honestly. "Nobody knows" is a useful finding, not an embarrassment. It tells you where the comprehension debt is, and the next stage tells you which of it matters.</p>
 
 <h2>2. Know what can hurt</h2>
 
-<p>Before deciding how good the code must be, find out what happens when it fails. A prototype is judged on whether it works; a product is also judged on what it does when it doesn't. Two short analyses answer that, and both belong this early because they change everything after them.</p>
+<p>A prototype is judged on whether it works. A product is also judged on what it does when it doesn't. Two short analyses answer that, and both belong early because they change everything after them.</p>
 
-<p>The first is about safety: what can this system do to people or property, how likely is it, and which functions keep it from happening? Those safety functions get the strictest requirements, reviews and tests; the rest of the code doesn't need the same rigour. The second is about security: who might attack the system, through which interfaces, and what would they gain? A threat model done now decides whether you need secure boot, signed updates or authenticated messages, which are cheap to design in and very expensive to add later.</p>
+<p>The first is about safety: what can this system do to people or property, and which functions keep that from happening? The second is about security: who might attack it, through which interfaces, and what would they gain? Together they tell you where to be strict. Safety functions and code that parses untrusted input get the strictest reviews and tests, and they're the parts where "nobody knows" can't stay on the audit.</p>
 
-<p>The same exercise tells you which rules apply, and in system software they're no longer optional extras. For road vehicles, UN R155 and R156 require a cybersecurity management system and a software update management system, with ISO/SAE 21434 and ISO 24089 as the engineering standards behind them, alongside ISO 26262 for functional safety. For automated guided vehicles and mobile robots in factories, <a href="https://www.iso.org/standard/83545.html">ISO 3691-4</a> sets the safety requirements and how to verify them, and from 20 January 2027 machinery sold in the EU must meet the new <a href="https://eur-lex.europa.eu/eli/reg/2023/1230/oj">Machinery Regulation</a>, which says cyber threats must not compromise safety functions. For most other connected products sold in the EU, the <a href="https://digital-strategy.ec.europa.eu/en/factpages/cyber-resilience-act-implementation">Cyber Resilience Act</a> has required reporting of actively exploited vulnerabilities since September 2026 and applies in full from December 2027. You don't need to be an expert in all of them. You need to know, early, which ones are yours.</p>
+<p>They also tell you which rules apply. For road vehicles, UN R155 and R156 require cybersecurity and software-update management, with ISO/SAE 21434 and ISO 24089 behind them and ISO 26262 for functional safety. For automated guided vehicles, <a href="https://www.iso.org/standard/83545.html">ISO 3691-4</a> sets the safety requirements, and from 20 January 2027 the EU <a href="https://eur-lex.europa.eu/eli/reg/2023/1230/oj">Machinery Regulation</a> requires that cyber threats can't compromise safety functions. For most other connected products sold in the EU, the <a href="https://digital-strategy.ec.europa.eu/en/factpages/cyber-resilience-act-implementation">Cyber Resilience Act</a> has required vulnerability reporting since September 2026 and applies in full from December 2027. You don't need to master all of them. You need to know, early, which ones are yours, because every one of them expects you to explain and justify what you ship.</p>
 
-<h2>3. Make it reproducible</h2>
+<h2>3. Make it reproducible, then pin its behaviour</h2>
 
-<p>Nothing else is trustworthy until the same commit gives the same result everywhere. Prototypes are usually built on one laptop, with whatever compiler, libraries and flags happened to be installed, and tested by whoever was around. That's fine for a demo and fatal for a product: you can't fix a field bug you can't reproduce, and you can't reproduce it without the exact binary and inputs that produced it.</p>
-
-<p>Reproducibility has three layers. The build: a pinned toolchain, dependencies resolved from a lockfile through a package manager such as Conan or vcpkg, configurations written down as CMake presets rather than remembered, and the whole thing runnable in a container. If the product targets more than one platform, cross-compilation belongs here too, not later. The tests: fixed random seeds, no dependence on wall-clock time or network, and recorded input data kept under version control next to the code that reads it. And the results: every test run and benchmark tied to the commit, toolchain and machine that produced it, so a number from last spring can still be explained.</p>
-
-<p>The goal is a single question with a yes answer: given the version string from a device in the field, can we rebuild that exact binary and rerun the tests it shipped with?</p>
+<p>Nothing else is trustworthy until the same commit gives the same result everywhere. That means a pinned toolchain, dependencies resolved from a lockfile and pinned by hash, configurations written down rather than remembered, cross-compilation for every target platform, and tests that don't depend on the clock, the network or luck. The test is a single question with a yes answer: given the version string from a device in the field, can we rebuild that exact binary? I've written about <a href="../dependencies-you-dont-own/">the part of this that depends on servers you don't own</a>.</p>
 
 <p class="todo"><strong>Your story here:</strong> modernising the build system of an autonomous-driving stack: what the build looked like before, what it took to cross-compile for Linux and QNX on x86 and ARM, and what changed for the team afterwards.</p>
 
-<h2>4. Pin today's behaviour before changing it</h2>
-
-<p>The instinct is to start cleaning up. Don't, yet. First capture what the system does now, right or wrong, so you'll know when a change alters it.</p>
-
-<p>Characterisation tests do this: feed the current code known inputs and record its outputs as the expected result. For system software, the best inputs are usually recordings of the real world, such as CAN logs, rosbags, sensor captures or production log files, replayed through the code at full speed. They're cheap to collect, they contain the strange cases nobody would write by hand, and they turn "I think the refactor didn't change anything" into a check that runs in seconds.</p>
+<p>Then, before cleaning anything up, capture what the system does now, right or wrong. Characterisation tests feed the current code known inputs and record its outputs as the expected result. In system software, the best inputs are recordings of the real world, such as CAN logs, rosbags or production logs, replayed at full speed. They contain the strange cases nobody would write by hand, and they turn "I think the refactor didn't change anything" into a check that runs in seconds.</p>
 
 <p class="todo"><strong>Your story here:</strong> a refactor or cleanup where replayed real-world data caught a behaviour change before it reached a vehicle or a customer.</p>
 
-<h2>5. Let CI hold the edges</h2>
+<p>Pinned behaviour pays twice. It's what makes later changes safe, by a person or by an agent. And it's the first repayment of comprehension debt: a test that says "this input gives this output" is a statement about the code that anyone can read.</p>
 
-<p>With a reproducible build and a safety net, CI can do its job: run the checks on every change so nobody has to remember them. I've written about why that matters <a href="../experience-doesnt-scale/">in a separate article</a>; here the practical point is tiers. Fast checks run on every pull request and should finish in minutes: build, unit and characterisation tests, static analysis, sanitizers, and a scan of dependencies for known vulnerabilities. Slow checks run on a schedule: long fuzzing campaigns, full benchmark suites, soak tests and, where there's hardware, hardware-in-the-loop runs.</p>
+<h2>4. Buy back understanding</h2>
 
-<p>The split keeps the feedback loop short enough that people wait for it instead of working around it. For nesso, a small project, the per-pull-request run covers static analysis, sanitizers, fuzzing, behaviour tests and benchmarks in ten to fifteen minutes.</p>
+<p>Comprehension debt is repaid by making the system explainable, and the audit from stage 1, filtered by the risks from stage 2, says where to start.</p>
 
-<h2>6. Pay debt where it costs</h2>
+<p>Every part of the code gets a named owner, for example in a <code>CODEOWNERS</code> file: someone who can explain it and who reviews changes to it. Decisions that shaped the design get a short record saying what was decided, why, and what was rejected, so the reasons don't leave with the person who knew them. For the parts that matter most, ownership means more than a name: the owner reads the code until they could have written it, and simplifies whatever they can't explain. Sometimes the cheapest way to understand a small, critical piece is to rewrite it deliberately, with the characterisation tests from stage 3 proving the new version behaves the same.</p>
 
-<p>Technical debt is easy to find and hard to prioritise, because almost everything in a prototype qualifies. Ugliness is a bad guide. A messy module nobody touches costs almost nothing; a slightly messy one that changes every week costs a lot. Risk is the other guide: debt inside a safety function or on an exposed interface comes first, whatever it looks like.</p>
+<p>Boundaries help here too. Prototypes grow by copying: the same parsing, the same conversion, the same error handling, written slightly differently in each place that needed it. One implementation per concern, behind an interface that says what it promises, means one thing to understand instead of five, and one place to fix.</p>
 
-<p>Version control already knows where the cost is. Files that change most often and are most complex are where bugs and slowdowns concentrate:</p>
+<p class="todo"><strong>Your story here:</strong> unifying CAN signal encoding and decoding behind one implementation across a mixed fleet: what was duplicated before, and what got simpler afterwards.</p>
+
+<p>One test shows whether this stage is working: can someone new clone the repository, build it, run the tests and make a small, correct change in their first day? If not, the gap is comprehension debt, and it grows quietly.</p>
+
+<h2>5. Delegate on purpose</h2>
+
+<p>None of this means stopping using AI agents. They're very good at some of the work this journey needs, and the stages so far make them safer to use: with pinned behaviour and CI, an agent's change is checked by something other than hope. The question is what to hand them.</p>
+
+<p>Mechanical work with a clear check is a good fit: refactors under characterisation tests, test scaffolding, migrating an API, first drafts of documentation that the owner then corrects. Work where the judgement is the point is not: safety functions, interfaces others depend on, and architecture decisions. Those can be discussed with an agent, but they're written, or at least fully understood, by the person who owns them.</p>
+
+<p>The rule that holds it together is simple: a change merges only when a person can explain it. Not "the tests pass", but "I can say what this does and why it's right". Small pull requests make that possible, and the checks from <a href="../experience-doesnt-scale/">CI that runs on every change</a> make it cheap to keep up.</p>
+
+<p class="todo"><strong>Your story here:</strong> from building nesso with AI agents: something an agent wrote that you later had to stop and really understand, or a rule you adopted for what you delegate and what you don't.</p>
+
+<h2>6. Pay technical debt where it costs</h2>
+
+<p>Almost everything in a prototype qualifies as debt, so ugliness is a bad guide. A messy module nobody touches costs almost nothing; a slightly messy one that changes every week costs a lot. Version control already knows where that is:</p>
 
 <pre><code>git log --since="1 year ago" --format= --name-only -- src/ \
   | sort | uniq -c | sort -rn | head -20</code></pre>
 
-<p>Cross that list with a complexity measure, from a tool such as lizard or simply function length, and with the risk map from step 2. The top of all three is where cleanup pays first. Keep the rest in a written debt register, with a sentence on what each item costs, so it's a decision rather than a guilty feeling.</p>
+<p>Cross that list with a complexity measure and with the risk map from stage 2. The top of all three is where cleanup pays first. Keep the rest in a written debt register, with a sentence on what each item costs, so it's a decision rather than a guilty feeling.</p>
 
-<h2>7. Draw the boundaries</h2>
+<p>Raise the bar with a ratchet, not a mandate. Turning on every warning and a strict coding standard at once produces thousands of findings, and teams answer by switching them off again. Instead, apply the bar to new and changed code and let the count of old findings only go down: warnings become errors module by module, static analysis fails only on new findings, and a standard such as MISRA C++ applies to files as they're touched, starting with the safety-related ones.</p>
 
-<p>Prototypes grow by copying: the same parsing, the same conversion, the same error handling, written slightly differently in each place that needed it. Products need one implementation per concern, behind an interface that says what it promises.</p>
+<p>Do the same for performance. "Fast enough" is an opinion until it's a number, so give the critical paths budgets for latency, memory and CPU on the target hardware, measure them in CI, and fail the build when a change breaks one.</p>
 
-<p>The payoff goes beyond tidiness. When a concern lives in one place, a fix lands once, a test covers every user, and the build stops recompiling the same logic many times over. Boundaries also contain risk: keeping safety functions and code that parses untrusted input small and separate means the strictest rules and reviews apply to less code. The usual candidates in system software are message and signal encoding, configuration, error reporting, time and logging.</p>
+<h2>7. Trace, release, and get evaluated</h2>
 
-<p class="todo"><strong>Your story here:</strong> unifying CAN signal encoding and decoding behind one implementation across a mixed fleet: what was duplicated before, and what got simpler afterwards.</p>
+<p>Sooner or later someone asks a question the code can't answer by itself. Which test proves that requirement? What changed between the version that passed the audit and the one in the field? Which releases contain last week's vulnerable library? Traceability turns each answer from archaeology into a query. It doesn't need a heavy tool to start: give requirements IDs, reference them from tests and commits, and keep each release's test results and software bill of materials with its tag.</p>
 
-<h2>8. Ratchet, don't mandate</h2>
+<p>Releases should be something a script performs from a tagged commit, with signed artifacts and a changelog someone outside the team can read. Before anything leaves the lab, it should be able to say which version it is, log what it was doing in a form someone else can read, and leave a usable crash dump behind. Anything deployed on devices needs signed updates and a way to roll back, or every bug becomes a site visit.</p>
 
-<p>Turning on every warning and a strict coding standard across a prototype's codebase produces thousands of findings on day one. Teams respond by ignoring them or by switching them off again. Neither raises quality.</p>
-
-<p>A ratchet works better: the bar applies to new and changed code, and the count of old findings may only go down. Warnings become errors per module as each one gets clean. Static analysis starts from a recorded baseline, and CI fails only on new findings. A standard such as MISRA C++ or the CERT rules applies to files as they're touched, starting with the safety-related and exposed parts. Quality rises with every change, and nobody has to stop the product to get there.</p>
-
-<pre><code>target_compile_options(core PRIVATE
-    $&lt;$&lt;CXX_COMPILER_ID:GNU,Clang&gt;:-Wall -Wextra -Wpedantic -Werror&gt;)</code></pre>
-
-<h2>9. Trace requirements to tests and releases</h2>
-
-<p>Sooner or later someone asks a question the code can't answer by itself. Why does it do this? Which test proves that requirement? What changed between the version that passed the audit and the one in the field? Which releases contain the library with last week's vulnerability? Without traceability, each answer is an archaeology project. With it, they're a query.</p>
-
-<p>Traceability doesn't need a heavy tool to start. Give each requirement an ID, reference that ID from the tests that verify it and from the commits that implement or change it, and keep each release's test results and software bill of materials together with its tag. Requirements can live as text in the repository, with tools such as Doorstop or sphinx-needs, or in an application lifecycle tool if the organisation already has one. For safety-related functions, regulated domains expect this link from hazard to requirement to test to release. For everything else it's still the fastest way to answer "what will this change break?"</p>
-
-<h2>10. Make it operable</h2>
-
-<p>A demo is watched by the people who wrote it. A product runs alone, and when it misbehaves, the only witness is whatever it recorded. Before anything leaves the lab, it should be able to say which version it is, log what it was doing in a form someone else can read, report its own health, and leave something useful behind when it crashes, such as a core dump or a minidump with symbols kept for that exact build.</p>
-
-<p>For anything deployed on devices, the update path belongs here too. A product that can't be updated safely, with signed updates and a way to roll back when one goes wrong, turns every bug into a site visit and every vulnerability into a crisis.</p>
-
-<h2>11. Set budgets, not opinions</h2>
-
-<p>"Fast enough" is an opinion until it's a number. Give the critical paths explicit budgets for latency, memory and CPU on the target hardware, measure them in CI, and fail the build when a change breaks one. Budgets also settle arguments early: whether an optimisation is worth its complexity becomes a question with an answer.</p>
-
-<p>The same goes for platform assumptions. nesso's release build targets a conservative x86-64 baseline and checks the CPU once at startup before choosing its AVX2 kernel, so it runs everywhere and is fast where it can be. That decision is cheap to make deliberately and expensive to discover in a support ticket.</p>
-
-<h2>12. Release on purpose</h2>
-
-<p>A release should be an event a script performs, not a ritual a person remembers. That means versioned builds produced by CI from a tagged commit, a changelog someone outside the team can read, signed artifacts, a software bill of materials listing what's inside, and a short checklist for the steps that still need a human. The bill of materials isn't paperwork: checked against vulnerability databases after release, it's how you find out that a product in the field needs an update. Each release should be reproducible later from its tag, which is only possible because of step 3.</p>
-
-<h2>13. Keep it maintainable</h2>
-
-<p>A product outlives the people who built it, and usually the team's memory of why. Maintenance is what keeps the next engineer as effective as the first.</p>
-
-<p>Every part of the code needs an owner, written down, for example in a <code class="nw">CODEOWNERS</code> file, so reviews and questions have somewhere to go. Decisions that shaped the design get a short record, a page saying what was decided, why, and what was rejected, so nobody has to rediscover the reasons. Dependencies are updated a little and often, with a bot such as Renovate or Dependabot proposing changes that CI then checks, instead of in a frightening jump every few years. Interfaces that others rely on change through a deprecation period, not overnight. And one test is worth running every few months: can someone new clone the repository, build it, run the tests and make a small change in their first day? If not, the gap is maintenance debt, and it grows quietly.</p>
-
-<h2>14. Get ready to be evaluated</h2>
-
-<p>Market evaluation is a test the team doesn't control. Pilot users will use the product in ways nobody planned, and the question is whether you learn from it fast. Agree beforehand what a successful trial looks like, make sure field problems come back with enough data to reproduce them, keep documentation good enough that a new user can start without you in the room, and decide who answers when something breaks, including how outside researchers can report a security problem and who decides whether it must be reported further. Where certification applies, the evidence from steps 2, 9 and 12 is most of what an assessor will ask for.</p>
+<p>Then comes the test the team doesn't control. Pilot users will use the product in ways nobody planned, and what matters is how fast you learn from it. Agree beforehand what a successful trial looks like, make sure problems come back with enough data to reproduce them, and decide who answers when something breaks. Where certification applies, the evidence from stages 2 and 7 is most of what an assessor will ask for, and every question they ask is one that someone has to be able to answer.</p>
 
 <p class="todo"><strong>Your story here:</strong> a field trial or customer evaluation: what the lab never showed, and how quickly the team could reproduce and fix it.</p>
 
 <h2>What I'd avoid</h2>
 
-<p>The big rewrite. It throws away the one thing the prototype has that a new codebase doesn't: behaviour that has already met reality. Most rewrites ship late and rediscover the same bugs.</p>
+<p>The big rewrite. It throws away the one thing the prototype has that a new codebase doesn't: behaviour that has already met reality.</p>
 
-<p>Polishing what might be thrown away. Step 1 exists so effort goes into the parts that will survive.</p>
+<p>Treating safety and security as a final audit. Found at the end, they mean rework. Found at stage 2, they mean a few interfaces drawn differently.</p>
 
-<p>Treating safety and security as a final audit. Both are design decisions. Found at the end, they mean rework; found at step 2, they mean a few interfaces drawn differently.</p>
-
-<p>Process before a safety net. Reviews, standards and checklists are worth having, but without a reproducible build and tests behind them, they mostly add friction.</p>
+<p>Shipping code nobody owns. If no person can explain a part of the system, it isn't finished, however green its tests are.</p>
 
 <h2>The order is the method</h2>
 
-<p>None of these steps is new on its own. What makes them work is the sequence: knowing the risks tells you where to be strict, reproducibility makes tests trustworthy, tests make refactoring safe, CI makes the checks automatic, and only then do standards, traceability, budgets and releases stop being paperwork and start being evidence. A prototype proves it can work. Each of these steps is part of proving that it keeps working.</p>
+<p>None of these stages is new on its own. What makes them work is the sequence: the audit shows where the debts are, the risks say which ones matter, pinned behaviour makes change safe, ownership makes the system explainable, and only then do delegation, cleanup and releases stop adding debt instead of paying it. A prototype proves it can work. A product is one that its team can explain, and that keeps working.</p>
 </article>
 <p class="back"><a href="../">All writing</a></p>
 <footer>© 2026 Lorenzo Caprari</footer>
